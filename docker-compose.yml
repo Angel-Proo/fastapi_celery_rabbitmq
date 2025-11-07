@@ -1,0 +1,54 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.11-management
+    container_name: rabbitmq
+    ports:
+    - '5672:5672'
+    - '15672:15672'
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    restart: unless-stopped
+
+
+  web:
+    build: .
+    container_name: fastapi_app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    env_file:
+    - .env
+    volumes:
+    - ./:/app
+    ports:
+    - '8000:8000'
+    depends_on:
+    - rabbitmq
+
+
+  worker:
+    build: .
+    container_name: celery_worker
+    command: celery -A app.celery_app worker --loglevel=info
+    env_file:
+    - .env
+    volumes:
+    - ./:/app
+    depends_on:
+    - rabbitmq
+    restart: unless-stopped
+
+
+  flower:
+    build: .
+    container_name: flower
+    # Ejecutar flower a través del comando celery (requiere que 'flower' esté instalado en requirements)
+    command: celery -A app.celery_app flower --address=0.0.0.0 --port=5555
+    env_file:
+    - .env
+    volumes:
+    - ./:/app
+    ports:
+    - '5555:5555'
+    depends_on:
+    - rabbitmq
+    restart: unless-stopped
